@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EliteDrop — Full Single‑File Build</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #1a1d24;
+    --accent: #ff7a00;
+    --accent2: #ff9d2f;
+    --text: #fff;
+  }
+  body {
+    margin: 0;
+    font-family: Segoe UI;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    background: #0c0e12;
+    padding: 12px;
+    display: flex;
+    justify-content: space-between;
+  }
+  nav {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    background: #0c0e12;
+    padding: 10px;
+  }
+  button {
+    background: linear-gradient(145deg, var(--accent), var(--accent2));
+    border: none;
+    color: #fff;
+    padding: 8px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+  }
+  button:hover {
+    opacity: 0.9;
+  }
+  .section {
+    display: none;
+    padding: 20px;
+  }
+  .active {
+    display: block;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 10px;
+  }
+  .card {
+    background: var(--card);
+    padding: 10px;
+    border-radius: 12px;
+    text-align: center;
+  }
+  img {
+    width: 100%;
+    border-radius: 8px;
+  }
+  /* Modal styles for skins */
+  #skinModal {
+    display: none;
+    position: fixed;
+    z-index: 999;
+    left: 0; top: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.8);
+    justify-content: center;
+    align-items: center;
+  }
+  #skinModalContent {
+    background: #222;
+    padding: 20px;
+    border-radius: 10px;
+    max-width: 400px;
+    text-align: center;
+  }
+  #skinModalContent img {
+    max-width: 100%;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>EliteDrop</div>
+  <div> 💰 $<span id="money">0</span> | Lvl <span id="level">1</span> | XP: <span id="xp">0</span></div>
+</header>
+
+<nav>
+  <button onclick="show('clicker')">Click</button>
+  <button onclick="show('cases')">Cases</button>
+  <button onclick="show('casino')">Casino</button>
+  <button onclick="show('inventory')">Inventory</button>
+  <button onclick="show('admin')">Admin</button>
+  <button onclick="show('blackjack')">Blackjack</button>
+</nav>
+
+<!-- Sections -->
+<div id="clicker" class="section active" style="text-align:center;">
+  <img src="https://upload.wikimedia.org/wikipedia/commons/5/5a/Gold_coin_icon.png" width="150" onclick="earn()" title="Click to earn!">
+</div>
+
+<div id="cases" class="section">
+  <h3>Open Case — $50</h3>
+  <button onclick="openCase()">Open</button>
+</div>
+
+<div id="casino" class="section">
+  <h3>Roulette</h3>
+  <button onclick="roulette('red')">Bet Red</button>
+  <button onclick="roulette('black')">Bet Black</button>
+  <h3>Blackjack</h3>
+  <button onclick="startBlackjack()">Start Blackjack ($100)</button>
+  <div id="blackjackArea" style="margin-top:20px; display:none;">
+    <div id="blackjackStatus"></div>
+    <div id="blackjackPlayerHand" style="margin-top:10px;"></div>
+    <div id="blackjackDealerHand" style="margin-top:10px;"></div>
+    <button onclick="playerHit()">Hit</button>
+    <button onclick="playerStand()">Stand</button>
+  </div>
+</div>
+
+<div id="inventory" class="section">
+  <h3>Inventory</h3>
+  <div class="grid" id="inv"></div>
+</div>
+
+<div id="admin" class="section">
+  <h3>Admin Panel</h3>
+  <button onclick="addMoney()">Add $10,000</button>
+  <button onclick="spawnKnife()">Spawn Knife</button>
+</div>
+
+<!-- Skin Modal -->
+<div id="skinModal" onclick="closeSkinModal()">
+  <div id="skinModalContent" onclick="event.stopPropagation()">
+    <h3 id="skinModalTitle"></h3>
+    <img id="skinModalImg" src="">
+  </div>
+</div>
+
+<script>
+  let username=prompt("Enter username");
+  let isAdmin=username==="d3vi0us";
+  let money=0, level=1, xp=0, inventory=[], blackjackGame=null;
+
+  const skins=[
+    {name:"AK Elite",rarity:"blue",value:20,img:"https://via.placeholder.com/200/4b69ff"},
+    {name:"AWP Oni",rarity:"pink",value:80,img:"https://via.placeholder.com/200/d32ce6"},
+    {name:"Karambit Sapphire",rarity:"gold",value:500,img:"https://via.placeholder.com/200/ffd700"}
+  ];
+
+  function show(id){
+    document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function update(){
+    money=Math.floor(money);
+    document.getElementById('money').innerText=money;
+    document.getElementById('level').innerText=level;
+    document.getElementById('xp').innerText=xp;
+    localStorage.setItem('eliteSave', JSON.stringify({money, level, xp, inventory, blackjackGame}));
+  }
+
+  function earn(){ money++; gainXP(1); update(); }
+
+  function gainXP(amount){
+    xp+=amount;
+    if(xp>=level*10){
+      xp=0;
+      level++;
+      alert("Level Up! Level " + level);
+    }
+  }
+
+  function openCase(){
+    if(money<50) return alert('Not enough');
+    money-=50;
+    let skin=skins[Math.floor(Math.random()*skins.length)];
+    inventory.push(skin);
+    alert('Unboxed '+skin.name);
+    updateInv();
+    update();
+  }
+
+  function roulette(color){
+    if(money<100) return alert('Not enough');
+    money-=100;
+    let win=Math.random()<0.5;
+    if(win) {
+      money+=200;
+      alert('You won! +$200');
+    } else {
+      alert('You lost!');
+    }
+    update();
+  }
+
+  function startBlackjack(){
+    if(money<100) return alert('Not enough');
+    money-=100;
+    blackjackGame = {
+      playerHand: [drawCard()],
+      dealerHand: [drawCard()],
+      inProgress:true
+    };
+    showBlackjack();
+    update();
+  }
+
+  function drawCard(){
+    return Math.floor(Math.random()*11)+1; // 1-11
+  }
+
+  function showBlackjack(){
+    document.getElementById('blackjackArea').style.display='block';
+    document.getElementById('blackjackStatus').innerText='Blackjack in progress...';
+    updateBlackjackHands();
+  }
+
+  function updateBlackjackHands(){
+    if(!blackjackGame) return;
+    document.getElementById('blackjackPlayerHand').innerHTML='Your Hand: '+ blackjackGame.playerHand.join(', ') + ' (Total: '+handTotal(blackjackGame.playerHand)+')';
+    document.getElementById('blackjackDealerHand').innerHTML='Dealer: '+ blackjackGame.dealerHand[0]+', ?';
+  }
+
+  function handTotal(hand){
+    let total=0;
+    let aces=0;
+    hand.forEach(card => {
+      total+=card;
+      if(card===1) aces++;
+    });
+    while(total<=11 && aces>0){
+      total+=10;
+      aces--;
+    }
+    return total;
+  }
+
+  function playerHit(){
+    if(!blackjackGame || !blackjackGame.inProgress) return;
+    blackjackGame.playerHand.push(drawCard());
+    let total=handTotal(blackjackGame.playerHand);
+    if(total>21){
+      endBlackjack('Bust! You lose.');
+    } else {
+      updateBlackjackHands();
+    }
+  }
+
+  function playerStand(){
+    if(!blackjackGame || !blackjackGame.inProgress) return;
+    // Dealer plays
+    while(handTotal(blackjackGame.dealerHand)<17){
+      blackjackGame.dealerHand.push(drawCard());
+    }
+    let dealerTotal=handTotal(blackjackGame.dealerHand);
+    let playerTotal=handTotal(blackjackGame.playerHand);
+    if(dealerTotal>21 || playerTotal>dealerTotal){
+      endBlackjack('You Win! +$250');
+      money+=250;
+      gainXP(5);
+    } else if(playerTotal===dealerTotal){
+      endBlackjack('Push. Bet returned.');
+      money+=100; // return bet
+    } else {
+      endBlackjack('Dealer wins. You lose.');
+    }
+    update();
+  }
+
+  function endBlackjack(message){
+    document.getElementById('blackjackStatus').innerText=message;
+    blackjackGame.inProgress=false;
+  }
+
+  // Inventory functions
+  function updateInv(){
+    let div=document.getElementById('inv');
+    div.innerHTML='';
+    inventory.forEach((i,x)=>{
+      div.innerHTML+=`<div class='card'> 
+        <img src='${i.img}' onclick='showSkin(${x})' title='Click to view'>
+        <div>${i.name}</div> 
+        <div>$${i.value}</div> 
+        <button onclick='sell(${x})'>Sell</button>
+      </div>`;
+    });
+  }
+  function showSkin(index){
+    let i=inventory[index];
+    document.getElementById('skinModalTitle').innerText=i.name;
+    document.getElementById('skinModalImg').src=i.img;
+    document.getElementById('skinModal').style.display='flex';
+  }
+  function closeSkinModal(){ document.getElementById('skinModal').style.display='none'; }
+
+  function sell(i){ money+=inventory[i].value; inventory.splice(i,1); updateInv(); update(); }
+
+  function addMoney(){ if(!isAdmin) return alert('Admin only'); money+=10000; update(); }
+  function spawnKnife(){ if(!isAdmin) return; inventory.push(skins[2]); updateInv(); }
+
+  // Load game state
+  (function load(){
+    let s=JSON.parse(localStorage.getItem('eliteSave'));
+    if(!s) return;
+    money=s.money; level=s.level; xp=s.xp; inventory=s.inventory || [];
+    // Load blackjack state if exists
+    if(s.blackjackGame) blackjackGame=s.blackjackGame;
+  })();
+
+  update();
+</script>
+
+</body>
+</html>
